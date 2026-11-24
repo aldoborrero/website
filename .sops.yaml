@@ -1,7 +1,17 @@
 keys:
-  - &aldo_website-1 age1u79ufgv3zzxvlhava88vqg0xx46mjwg0jphym5pxyw0wy87fzf8s8r4xy9
+  # Aldo's offline backup key (same as in homelab and nix-system)
+  - &aldo age1lapxj6qn58fk0da2dt8s0pff8r739ukc9dwtezc5d3jpc9ncyp3ql64t79
+  # Aldo's YubiKeys (age-plugin-yubikey, PIV slot 1)
+  - &yk-5c age1yubikey1q0fq3x38p3g62ujaa2rapp2dqn94ztexe8fsc6e7923u7qdxp7qxyzjpdjz
+  - &yk-5 age1yubikey1qt3vymfhap2f2lckrcfakv5da9n0stnmc2wyammeh2280qvunht9k8hsp8d
+  - &yk-5ci age1yubikey1q0y6yq5grlax43tgew48wkdfy5fg0w0pmc70j35yl6jpmal6uxldg5cua8y
+  - &yk-nano age1yubikey1qghgyejvgcqndsg80qcvhrhdfw2f6alups0pzmc83usz9yfn5xep7x4ye9p
 creation_rules:
   - path_regex: secrets/[^/]+\.yaml$
     key_groups:
       - age:
-          - *aldo_website-1
+          - *aldo
+          - *yk-5c
+          - *yk-5
+          - *yk-5ci
+          - *yk-nano
