@@ -9,11 +9,10 @@ pkgs.mkShellNoCC {
     pagefind # the search index (`just reindex` for `just serve`)
     lychee # link checker: `just check-links` (external), checks/links.nix (internal)
 
-    # infrastructure: Cloudflare Worker + domain (terraform/), deploys (wrangler)
-    perSystem.self.tofu
+    # deploys: the Worker and its versions (wrangler.jsonc)
     wrangler # uploads and deploys Worker versions (wrangler.jsonc)
 
-    # secrets: sops-encrypted env for the tofu providers, decrypted with a YubiKey
+    # secrets: sops-encrypted env for wrangler, decrypted with a YubiKey
     sops
     age
     age-plugin-yubikey

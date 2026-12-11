@@ -1,23 +1,20 @@
 # aldoborrero.com
 
-Personal website and blog. Static site, served from a Cloudflare Worker (Workers Static Assets).
+Personal website and blog. Static site, served from a Cloudflare Worker (Workers Static Assets). wrangler owns the Worker; the domain lives in the homelab repo (see Invariants).
 
 ## Layout
 
 | Path | What |
 | --- | --- |
 | `flake.nix` | numtide/blueprint flake, `prefix = "nix"`; outputs come from files under `nix/` |
-| `nix/devshell.nix` | `mkShellNoCC`: just, treefmt, hugo, pagefind, lychee, tofu, wrangler, sops/age |
+| `nix/devshell.nix` | `mkShellNoCC`: just, treefmt, hugo, pagefind, lychee, wrangler, sops/age |
 | `nix/formatter.nix` | treefmt-nix (`nix fmt`) + format check wired into `nix flake check` |
-| `nix/packages/tofu/` | OpenTofu with the Cloudflare provider baked in |
 | `nix/packages/site/` | the site: `hugo --minify --panicOnWarning` in the sandbox, then `pagefind` for the search index, plus self-hosted fonts (`.#site.fonts`: woff2 for pages, two static TTFs for share images); also `checks.<sys>.pkgs-site` |
-| `nix/checks/tfsec.nix` | tfsec over `terraform/` |
 | `nix/checks/no-comments.nix`, `nix/checks/links.nix` | no content HTML comment in the built site; internal links and anchors resolve (lychee, offline) |
 | `website/` | Hugo site with its own theme: `layouts/`, `assets/css/` (`tokens.css` holds every colour: five palettes, each light and dark), `assets/js/zoom.js` (the image viewer), `data/cv.toml` (the career page at `/about/`), `i18n/` (strings the theme writes inside an entry, per language), `content/`, `archetypes/`, `static/` |
 | `docs/theme/` | design notes; `reading-modes.md` benchmarks the dark palettes against browser reading modes, with sources |
-| `terraform/` | OpenTofu: the Worker and its custom domain; state in R2 |
 | `wrangler.jsonc` | Worker static-assets config used by `wrangler deploy` |
-| `secrets/secrets.yaml` | sops (age + YubiKey) dotenv with Cloudflare / R2 credentials |
+| `secrets/*.yaml` | sops (age + YubiKey) dotenv for wrangler: `cloudflare.yaml` (`CLOUDFLARE_API_TOKEN`), `secrets.yaml` (`CLOUDFLARE_ACCOUNT_ID`) |
 | `.rumdl.toml` | Markdown lint rules (rumdl) |
 
 ## Commands
@@ -30,8 +27,7 @@ Personal website and blog. Static site, served from a Cloudflare Worker (Workers
 | `just new <type> <slug> [--lang es]` | new draft `website/content/<type>/YYYY-MM-DD-<slug>.md` from its archetype; type is `posts`, `til`, `notes`, `links` or `quotes`; `--lang es` writes `lang: es` |
 | `just touch <file>` | set `lastmod:` to today in an entry (path from the current directory or from `website/content/`); "Updated <date>" shows once lastmod is more than a day after date |
 | `just check-links` | `just build`, then lychee over the external links (`lychee.toml`: cached a day in `.lycheecache`, rate-limited per host); export `GITHUB_TOKEN` or github.com links answer 503 |
-| `just fmt` / `just check` | `nix fmt` / `nix flake check` (formatting, tfsec, devshell, site) |
-| `just tf-init` / `tf-plan` / `tf-apply` | OpenTofu in `terraform/` |
+| `just fmt` / `just check` | `nix fmt` / `nix flake check` (formatting, devshell, site, no-comments, links) |
 | `just deploy` / `just preview <alias>` | wrangler deploy / upload a preview version |
 | `just secrets-edit` | edit the sops secrets |
 
@@ -122,7 +118,7 @@ One site, one stream: most entries are English, some are Spanish. An entry decla
 - Cloudflare Web Analytics, set by `params.cfAnalyticsToken` in `hugo.toml` (empty by default). Get the token in the Cloudflare dashboard: Web Analytics, "Add a site", hostname `aldoborrero.com`, then copy the token from the JS snippet it shows (choose the manual snippet, not automatic setup). The token is public (it ends up in every page), so it lives in `hugo.toml`, not in sops.
 - The beacon (`static.cloudflareinsights.com/beacon.min.js`, in `baseof.html`) is added only in production builds (`just build`, CI) and only when the token is set; `just serve`, a build without a token and forks send nothing.
 - No cookies, no local storage and no fingerprinting, so no consent banner is needed.
-- Not owned by tofu yet: `terraform/` could manage the site as a `cloudflare_web_analytics_site` and output its token, but the hermetic build can't read tofu state, so the token would still be copied into `hugo.toml` by hand.
+- Not managed as code: the homelab's OpenTofu could own it as a `cloudflare_web_analytics_site`, but the hermetic build can't read that state, so the token would still be copied into `hugo.toml` by hand.
 
 ## Keyboard shortcuts
 
@@ -226,20 +222,10 @@ Type the parent code and add 15 minutes.
 ## Invariants
 
 - Blueprint only sees git-tracked files: `git add` new files under `nix/` before any nix command.
-- Ownership split on Cloudflare: tofu owns the Worker (`cloudflare_worker`) and its domain (`cloudflare_workers_custom_domain`); wrangler only uploads versions and deploys them. `wrangler.jsonc` must not declare routes, and its `name` must match `local.worker_name`.
+- Ownership split on Cloudflare: wrangler owns the Worker `aldoborrero-website` (its settings in `wrangler.jsonc`, versions, deploys). The zone's DNS, the custom domain `aldoborrero.com` and the `www` → apex 301 are OpenTofu in aldoborrero/homelab (`ops/tf/services/cloudflare/aldoborrero-com.tf`), which names the Worker as a string. `wrangler.jsonc` must not declare routes, and renaming the Worker needs the homelab change too.
 - Secrets are only loaded by direnv when `WEBSITE_LOAD_SECRETS=1` (see `.envrc.local-template` for the variables they provide).
 - The CI deploy job is gated by the repository variable `DEPLOY_ENABLED`.
 - HTML comments in content (`<!-- … -->`, the notes and open questions at the end of drafts) never reach the published site: templates take content from `_partials/content.html`, which strips them, never `.Content` directly. `--minify` already drops them from pages, but feeds carry entry HTML escaped and unminified. `nix flake check` runs `checks/no-comments.nix`, which fails on `<!--` in any page or the feed stylesheet and on an escaped `&lt;!--` in any feed (a comment shown as code is escaped once more and passes). There are no legitimate comments in the output to allow; the theme's own template comments use `{{/* */}}`.
 - The site build has no network access and fails on any Hugo warning; after a nixpkgs bump, fix deprecations in `website/layouts/` before merging.
 - Entry URLs are `/<type>/:year/:month/:day/:slug/` with `slug:` frozen in each entry's front matter (`just new` writes it); keep `aliases:` and `website/static/_redirects` when moving anything. `/index.xml` and `/posts/index.xml` have subscribers: never move them.
 - `wrangler.jsonc` deploys `./result-site`, so run `just build` before `just deploy` or `just preview`.
-
-## Pending: cutover from Cloudflare Pages
-
-Production still runs on the old Pages project (`aldoborrero-website`, CNAME `@` → `aldoborrero-website.pages.dev`), whose state sits in the old DigitalOcean Spaces backend. That state is not migrated; the new configuration starts with fresh state in R2.
-
-1. Done on `feat/hugo-theme`: `just build` produces `./result-site`.
-2. Create the R2 bucket `aldoborrero-tfstate` and an R2 API token; put `CLOUDFLARE_ACCOUNT_ID`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3` and an updated `CLOUDFLARE_API_TOKEN` into `secrets/secrets.yaml`.
-3. `just tf-init`, then `tofu -chdir=terraform apply -target=cloudflare_worker.website`, and `just build && just deploy` to give the Worker its first version.
-4. Remove the Pages custom domain and the apex CNAME (dashboard), then `just tf-apply` to attach `aldoborrero.com` to the Worker. The site is down between these two steps.
-5. Verify, delete the Pages project, add GitHub secrets `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`, and set `DEPLOY_ENABLED=true`.

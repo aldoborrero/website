@@ -42,12 +42,6 @@ let
         priority = 2;
       };
 
-      # infrastructure
-      terraform = {
-        enable = true;
-        package = pkgs.opentofu;
-      };
-
       # data / config
       yamlfmt = {
         enable = true;

@@ -1,7 +1,6 @@
 # aldoborrero.com
 
 site := "website"
-tf := "terraform"
 
 default:
     @just --list
@@ -85,18 +84,6 @@ check:
 # Update flake inputs
 update:
     nix flake update
-
-# tofu init against the R2 state backend
-tf-init:
-    tofu -chdir={{ tf }} init
-
-# tofu plan
-tf-plan:
-    tofu -chdir={{ tf }} plan
-
-# tofu apply
-tf-apply:
-    tofu -chdir={{ tf }} apply
 
 # Edit the encrypted secrets
 secrets-edit:
