@@ -1,6 +1,7 @@
-// Static site on Workers Static Assets. The Worker and its custom domain are
-// managed by tofu (terraform/cloudflare.tf); wrangler only uploads and deploys
-// versions. Keep `name` in sync with local.worker_name there.
+// Static site on Workers Static Assets. wrangler owns the Worker and its
+// settings below; the custom domain (aldoborrero.com) and the www redirect are
+// managed in aldoborrero/homelab (ops/tf/services/cloudflare/aldoborrero-com.tf),
+// which refers to the Worker by `name`: keep the two in sync.
 {
   "name": "aldoborrero-website",
   "compatibility_date": "2026-11-16",
@@ -9,7 +10,7 @@
     "directory": "./result-site",
     "not_found_handling": "404-page",
   },
-  // Domains are owned by tofu, so wrangler must not touch routes.
+  // Domains are owned by the homelab, so wrangler must not touch routes.
   "workers_dev": false,
   "preview_urls": true,
   "observability": {
